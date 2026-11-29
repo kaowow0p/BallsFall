@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public static class ColorGenegator 
+public static class ColorGenerator 
 {
     public static Color GetRandomColor()
     {

@@ -36,7 +36,9 @@ public class Cube : MonoBehaviour
         _renderer.material.color = _defaultColor;
         _isTouched = false;
 
-        _rigidbody.linearVelocity = Vector3.zero;        
+        _rigidbody.rotation = Quaternion.identity;
+        _rigidbody.linearVelocity = Vector3.zero;
+        _rigidbody.angularVelocity = Vector3.zero;
     }
 
     private void ChangeColor(Color color)

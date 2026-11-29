@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Pool;
 using Random = UnityEngine.Random;
@@ -7,34 +6,40 @@ using Random = UnityEngine.Random;
 public class Spawner : MonoBehaviour
 {
     private const float MinSpawnDelay = 1f;
+    private const int MinPoolCapacity = 5;
+    private const int MaxPoolCapacity = 50;
+
     [SerializeField] private Cube _cubePrefab;
     [SerializeField] private float _spawnDelay = 1f;
     [SerializeField] private Vector3 _spawnAreaSize;
+    [SerializeField] private int _poolCapacity = 10;
+    [SerializeField] private int _poolMaxSize = 20;
 
-    private readonly Stack<Cube> _inactive = new Stack<Cube>();
+    private ObjectPool<Cube> _pool;
 
-    public Cube Get()
+    private void OnValidate()
     {
-        Cube cube;
+        if (_spawnDelay < MinSpawnDelay)
+            _spawnDelay = MinSpawnDelay;
 
-        if (_inactive.Count > 0)
-            cube = _inactive.Pop();
-        else
-            cube = Object.Instantiate(_cubePrefab);
+        if (_poolCapacity < MinPoolCapacity)
+            _poolCapacity = MinPoolCapacity;
 
-        cube.gameObject.SetActive(true);
-        return cube;
-    }
-
-    public void Release(Cube cube)
-    {
-        cube.gameObject.SetActive(false);
-        _inactive.Push(cube);
+        if (_poolMaxSize > MaxPoolCapacity)
+            _poolCapacity = MaxPoolCapacity;
     }
 
     private void Awake()
     {
-        
+        _pool = new ObjectPool<Cube>(
+            createFunc: CreateCube,
+            actionOnGet: OnCubeGet,
+            actionOnRelease: OnCubeRelease,
+            actionOnDestroy: OnCubeDestroy,
+            collectionCheck: true,
+            defaultCapacity: _poolCapacity,
+            maxSize: _poolMaxSize
+            );
     }
 
     private void OnDrawGizmos()
@@ -43,27 +48,27 @@ public class Spawner : MonoBehaviour
         Gizmos.DrawWireCube(transform.position, _spawnAreaSize);
     }
 
-    private void OnValidate()
-    {
-        if (_spawnDelay < MinSpawnDelay)
-            _spawnDelay = MinSpawnDelay;
-    }
-
-    //private void OnEnable()
-    //{
-    //    _cubePrefab.Expired += OnCubeExpired;
-    //}
-
-    //private void OnDisable()
-    //{
-    //    _cubePrefab.Expired -= OnCubeExpired;
-    //}
-
     private void Start()
     {
         StartCoroutine(SpawnRoutine());
     }
 
+    private Cube CreateCube()
+    {
+        Cube cube = Instantiate(_cubePrefab);
+        cube.Expired += OnCubeExpired;
+        return cube;
+    }
+
+    private void OnCubeGet(Cube cube) => cube.gameObject.SetActive(true);
+
+    private void OnCubeRelease(Cube cube) => cube.gameObject.SetActive(false);
+
+    private void OnCubeDestroy(Cube cube)
+    {
+        cube.Expired -= OnCubeExpired;
+        Destroy(cube.gameObject);
+    }
     private IEnumerator SpawnRoutine()
     {
         WaitForSeconds wait = new WaitForSeconds(_spawnDelay);
@@ -77,8 +82,8 @@ public class Spawner : MonoBehaviour
 
     private void Spawn()
     {
-        Cube cube = Instantiate(_cubePrefab, GetRandomPosition(), Quaternion.identity);
-
+        Cube cube = _pool.Get();
+        cube.transform.position = GetRandomPosition();
         cube.Init();
     }
 
@@ -94,7 +99,6 @@ public class Spawner : MonoBehaviour
 
     private void OnCubeExpired(Cube cube)
     {
-        cube.Expired -= OnCubeExpired;
-        Destroy(cube.gameObject);
+        _pool.Release(cube);
     }
 }
